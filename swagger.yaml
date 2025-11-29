@@ -1,0 +1,947 @@
+openapi: 3.0.0
+info:
+  title: Shoe App API
+  version: 1.0.0
+  description: API for shoe e-commerce app
+
+paths:
+  # ============ AUTH ============
+  /api/auth/dangki:
+    post:
+      tags: [Users]
+      summary: Đăng ký tài khoản (user/admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ho_ten, email, mat_khau]
+              properties:
+                ho_ten: { type: string }
+                email: { type: string }
+                mat_khau: { type: string }
+                role: { type: string, enum: [user, admin] }
+                so_dien_thoai: { type: string }
+                ngay_sinh: { type: string, format: date, example: "2000-01-01" }
+                dia_chi: { type: string }
+      responses:
+        "201": { description: Đăng ký thành công }
+        "400": { description: Thiếu dữ liệu hoặc email trùng }
+        "500": { description: Lỗi server }
+
+  /api/auth/dangnhap:
+    post:
+      tags: [Users]
+      summary: Đăng nhập user/admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                mat_khau: { type: string }
+      responses:
+        "200": { description: Đăng nhập thành công }
+        "400": { description: Email/mật khẩu sai }
+        "401": { description: Token không hợp lệ/hết hạn }
+        "500": { description: Lỗi server }
+
+  /api/auth:
+      get:
+        tags: [Users]
+        summary: Lấy danh sách tất cả user (chỉ admin)
+        security:
+          - bearerAuth: []
+        responses:
+          "200":
+            description: Lấy danh sách user thành công
+          "401":
+            description: Chưa đăng nhập
+          "403":
+            description: Không có quyền truy cập (chỉ admin)
+          "500":
+            description: Lỗi server
+
+  /api/auth/{id}:
+  # ============ DELETE USER ============
+    delete:
+      tags: [Users]
+      summary: Xóa user theo ID (chỉ admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID của user cần xóa
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Xóa user thành công
+        "401":
+          description: Truy cập bị từ chối (chưa đăng nhập)
+        "403":
+          description: Không có quyền truy cập (không phải admin)
+        "404":
+          description: User không tồn tại
+        "500":
+          description: Lỗi server
+
+  # ============ UPDATE USER INFO ============        
+    put:
+      tags: [Users]
+      summary: Cập nhật thông tin người dùng (user hoặc admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID của user cần cập nhật
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ho_ten:
+                  type: string
+                  example: "Nguyễn Văn A"
+                so_dien_thoai:
+                  type: string
+                  example: "0909123456"
+                ngay_sinh:
+                  type: string
+                  format: date
+                  example: "2000-05-20"
+                dia_chi:
+                  type: string
+                  example: "123 Nguyễn Trãi, TP.HCM"
+      responses:
+        "200":
+          description: Cập nhật thông tin thành công
+        "400":
+          description: Dữ liệu không hợp lệ hoặc thiếu
+        "401":
+          description: Chưa đăng nhập hoặc token không hợp lệ
+        "403":
+          description: Không có quyền cập nhật thông tin người khác
+        "404":
+          description: Không tìm thấy user
+        "500":
+          description: Lỗi server
+
+  # ============ FORGOT PASSWORD ============
+  /api/auth/forgot-password:
+    post:
+      tags: [Users]
+      summary: Gửi mã OTP qua email để reset mật khẩu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: 
+                  type: string
+                  example: "user@gmail.com"
+      responses:
+        "200": 
+          description: OTP đã được gửi qua email
+        "404": 
+          description: Email không tồn tại
+        "400": 
+          description: Bạn chưa nhập email
+        "500": 
+          description: Lỗi server hoặc gửi OTP thất bại
+
+  # ============ VERIFY OTP ============
+  /api/auth/verify-otp:
+    post:
+      tags: [Users]
+      summary: Xác minh OTP từ email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email: 
+                  type: string
+                  example: "user@gmail.com"
+                otp: 
+                  type: string
+                  example: "1234"
+      responses:
+        "200": 
+          description: OTP hợp lệ, trả về resetToken (JWT 5 phút)
+        "400": 
+          description: OTP sai hoặc đã hết hạn
+        "404": 
+          description: Email không tồn tại
+        "500": 
+          description: Lỗi server
+
+  # ============ RESET PASSWORD ============
+  /api/auth/reset-password:
+    post:
+      tags: [Users]
+      summary: Đặt lại mật khẩu mới (yêu cầu resetToken từ verify-otp)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resetToken, newPassword]
+              properties:
+                resetToken: 
+                  type: string
+                  example: "eyJhbGc..."
+                newPassword: 
+                  type: string
+                  example: "123456"
+      responses:
+        "200": 
+          description: Đặt lại mật khẩu thành công
+        "400": 
+          description: Thiếu token hoặc mật khẩu mới
+        "401": 
+          description: Token không hợp lệ hoặc đã hết hạn
+        "500": 
+          description: Lỗi server
+
+  # ============ CHANGE PASSWORD ============
+  /api/auth/change-password:
+    put:
+      tags: [Users]
+      summary: Đổi mật khẩu (người dùng đã đăng nhập)
+      description: |
+        Cho phép **user hoặc admin** đổi mật khẩu của chính họ.  
+        - Yêu cầu phải đăng nhập (có JWT token hợp lệ).  
+        - Cần nhập **mật khẩu cũ** và **mật khẩu mới**.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [oldPassword, newPassword]
+              properties:
+                oldPassword:
+                  type: string
+                  example: "123456"
+                newPassword:
+                  type: string
+                  example: "abc@2024"
+      responses:
+        "200":
+          description: Đổi mật khẩu thành công
+        "400":
+          description: Thiếu dữ liệu hoặc mật khẩu cũ sai
+        "401":
+          description: Chưa đăng nhập hoặc token không hợp lệ
+        "404":
+          description: Không tìm thấy người dùng
+        "500":
+          description: Lỗi server
+
+  # ============ PRODUCTS ============
+  /api/products:
+    get:
+      tags: [Products]
+      summary: Lấy danh sách sản phẩm giày (có phân trang)
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+          description: Trang hiện tại (mặc định = 1)
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+          description: Số lượng sản phẩm mỗi trang (mặc định = 50)
+      responses:
+        "200":
+          description: Lấy danh sách giày thành công
+        "400":
+          description: Lỗi page và limit phải >= 1
+        "404":
+          description: Không tìm thấy sản phẩm giày nào
+        "500":
+          description: Lỗi server
+
+    post:
+      tags: [Products]
+      summary: Admin - Thêm sản phẩm giày mới
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ten_giay: { type: string }
+                gia: { type: number }
+                so_luong: { type: integer }
+                ma_hang_giay: { type: integer }
+                size_giay: { type: array, items: { type: string } }
+                chi_tiet_giay: { type: string }
+                mau_sac_giay: { type: array, items: { type: string } }
+                hinh_anh: { type: string, example: "https://drake.vn/image/catalog/.../giay-converse.jpg" }
+      responses:
+        "200": { description: Shoe added successfully }
+        "400": { description: Thiếu dữ liệu bắt buộc }
+        "500": { description: Lỗi server }
+
+  /api/products/search:
+    get:
+      summary: Tìm kiếm sản phẩm giày
+      description: Tìm kiếm giày theo tên giày hoặc theo ID hãng giày
+      tags:
+        - Products
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+          required: false
+          description: Từ khóa tìm kiếm (theo tên giày)
+        - in: query
+          name: brand_id
+          schema:
+            type: integer
+          required: false
+          description: ID của hãng giày
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Trang hiện tại
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+          description: Số lượng sản phẩm mỗi trang
+      responses:
+        '200':
+          description: Kết quả tìm kiếm thành công
+        '404':
+          description: Không tìm thấy sản phẩm
+        '500':
+          description: Lỗi server
+
+        
+  /api/products/{id}:
+    get:
+      tags: [Products]
+      summary: Lấy sản phẩm giày theo ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID của giày cần lấy
+      responses:
+        "200": { description: Lấy dữ liệu giày thành công }
+        "400": { description: Không tìm thấy giày với ID này, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "500": { description: Lỗi server, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorServer" } } } }
+    put:
+      tags: [Products]
+      summary: Sửa sản phẩm giày (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID của giày cần cập nhật
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ten_giay:
+                  type: string
+                  example: "Giày Nike Air Force 1"
+                gia:
+                  type: number
+                  example: 2500000
+                so_luong:
+                  type: integer
+                  example: 10
+                ma_hang_giay:
+                  type: integer
+                  example: 1
+                size_giay:
+                  type: array
+                  items: { type: string }
+                  example: ["41", "42", "43"]
+                chi_tiet_giay:
+                  type: string
+                  example: "Đôi giày hot trend 2025, chất liệu da cao cấp"
+                mau_sac_giay:
+                  type: array
+                  items: { type: string }
+                  example: ["Trắng", "Đen"]
+                hinh_anh:
+                  type: string
+                  example: "https://drake.vn/image/catalog/giay-nike-airforce1.jpg"
+      responses:
+        "200":
+          description: Cập nhật giày thành công
+        "400":
+          description: Thiếu dữ liệu hoặc không tìm thấy giày
+        "500":
+          description: Lỗi server
+
+    delete:
+      tags: [Products]
+      summary: Xóa sản phẩm giày (admin)
+      security: 
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Xóa giày thành công
+        "400":
+          description: Không tìm thấy giày với ID này
+        "500":
+          description: Lỗi server
+
+  # ============ BRANDS ============
+  /api/brands:
+    get:
+      tags: [Brands]
+      summary: Lấy danh sách các hãng giày
+      responses:
+        "200": { description: Lấy danh sách thương hiệu thành công }
+        "400": { description: Không có thương hiệu nào, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } } }
+        "500": { description: Lỗi server, content: { application/json: { schema: { $ref: "#/components/schemas/ErrorServer" } } } }
+    post:
+      tags: [Brands]
+      summary: Thêm hãng giày (admin)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                ten_hang_giay: { type: string, example: Nike }
+                hinh_anh: { type: string, example: nike_logo.png }
+      responses:
+        "201": { description: Thêm thành công }
+        "400": { description: Thiếu dữ liệu }
+        "500": { description: Lỗi server }
+
+  /api/brands/{id}:
+    get:
+      tags: [Brands]
+      summary: Lấy hãng giày theo id và danh sách giày kèm phân trang
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Mã hãng giày
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+          description: Số lượng giày mỗi trang
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+          description: Trang hiện tại
+      responses:
+        "200":
+          description: Lấy hãng giày và danh sách giày thành công
+        "404":
+          description: Không tìm thấy hãng giày
+        "500":
+          description: Lỗi server
+
+    put:
+      tags: [Brands]
+      summary: Edit hãng giày (admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ten_hang_giay, hinh_anh]
+              properties:
+                ten_hang_giay: 
+                  type: string
+                  example: Nike
+                hinh_anh: 
+                  type: string
+                  example: nike_logo.png
+      responses:
+        "200":
+          description: Cập nhật lại thành công
+        "400":
+          description: Không tìm thấy thương hiệu
+        "500":
+          description: Lỗi server
+    delete:
+      tags: [Brands]
+      summary: Xóa hãng giày theo id (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID của hãng giày cần xóa
+      responses:
+        "200":
+          description: Xóa hãng giày thành công
+        "400":
+          description: Không tìm thấy hãng giày với ID này
+        "500":
+          description: Lỗi server
+
+# ============ ORDERS ============
+  /api/orders:
+    post:
+      tags: [Orders]
+      summary: Đặt đơn hàng (user)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - items
+                - dia_chi_giao_hang
+                - so_dien_thoai_nhan
+                - ten_nguoi_nhan
+              properties:
+                items:
+                  type: array
+                  description: Danh sách giày muốn mua
+                  items:
+                    type: object
+                    required:
+                      - shoe_id
+                      - quantity
+                    properties:
+                      shoe_id:
+                        type: integer
+                        example: 1
+                      quantity:
+                        type: integer
+                        example: 2
+                dia_chi_giao_hang:
+                  type: string
+                  example: "123 Nguyễn Trãi, Hà Nội"
+                so_dien_thoai_nhan:
+                  type: string
+                  example: "0912345678"
+                ten_nguoi_nhan:
+                  type: string
+                  example: "Nguyễn Văn A"
+                phuong_thuc_thanh_toan:
+                  type: string
+                  enum: ["Tiền mặt", "Chuyển khoản", "Ví điện tử", "Thẻ tín dụng"]
+                  example: "Tiền mặt"
+                ghi_chu:
+                  type: string
+                  example: "Giao hàng giờ hành chính"
+                phan_tram_giam:
+                  type: number
+                  example: 10.5
+                tong_tien:
+                  type: number
+                  example: 4890000
+      responses:
+        "201":
+          description: Đặt hàng thành công
+        "400":
+          description: Thiếu thông tin cần thiết để đặt hàng
+        "404":
+          description: Giày không tồn tại
+        "500":
+          description: Lỗi server khi xử lý đơn hàng
+
+    get:
+      tags: [Orders]
+      summary: Xem tất cả đơn hàng (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Danh sách tất cả đơn hàng
+        "403":
+          description: Chỉ admin mới được phép
+        "500":
+          description: Lỗi server
+
+  /api/orders/my-orders:
+    get:
+      tags: [Orders]
+      summary: Xem đơn hàng của user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Danh sách đơn hàng của user
+        "400":
+          description: Thiếu thông tin user
+        "404":
+          description: Không có đơn hàng nào
+        "500":
+          description: Lỗi server
+
+  /api/orders/{id}:
+    put:
+      tags: [Orders]
+      summary: Cập nhật trạng thái đơn hàng (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string   # ma_don_hang là string (VD: "OHQ6EZT1DW")
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - trang_thai_don_hang
+              properties:
+                trang_thai_don_hang:
+                  type: string
+                  enum:
+                    - "Chờ xử lý"
+                    - "Đang xử lý"
+                    - "Đang giao"
+                    - "Hoàn thành"
+                    - "Đã hủy"
+                    - "Giao hàng thất bại"
+                  example: "Đang giao"
+      responses:
+        "200":
+          description: Cập nhật trạng thái đơn hàng thành công và gửi thông báo cho user
+        "400":
+          description: Không được phép thay đổi trạng thái này hoặc không tìm thấy đơn hàng
+        "404":
+          description: Không tìm thấy đơn hàng hoặc user
+        "500":
+          description: Lỗi server
+# khuyến mãi
+  /api/promotion:
+    get:
+      tags: [Promotion]
+      summary: Lấy danh sách khuyến mãi
+      responses:
+        "200":
+          description: Lấy danh sách khuyến mãi thành công
+        "404":
+          description: Hiện tại không có khuyến mãi nào
+        "500":
+          description: Lỗi server
+    post:
+      tags: [Promotion]
+      summary: Tạo mã khuyến mãi mới (admin)
+      security:
+        - bearerAuth: []  
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ten_km
+                - ma_code
+                - phan_tram_giam
+                - ngay_bat_dau
+                - ngay_ket_thuc
+              properties:
+                ten_km:
+                  type: string
+                  example: "Giảm mùa hè"
+                ma_code:
+                  type: string
+                  example: "SUMMER50"
+                phan_tram_giam:
+                  type: integer
+                  example: 20
+                ngay_bat_dau:
+                  type: string
+                  format: date
+                  example: "2025-06-01"
+                ngay_ket_thuc:
+                  type: string
+                  format: date
+                  example: "2025-06-30"
+                hinh_anh:
+                  type: string
+                  example: "https://..."
+      responses:
+        "201":
+          description: Tạo mã khuyến mãi thành công
+        "400":
+          description: Dữ liệu không hợp lệ hoặc mã code đã tồn tại
+        "401":
+          description: Không có quyền truy cập vì bạn không phải admin
+        "500":
+          description: Lỗi server
+
+  /api/promotion/{code}:
+    get:
+      tags: [Promotion]
+      summary: Kiểm tra mã khuyến mãi
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+          example: BLACK2025
+      responses:
+        "200":
+          description: Mã khuyến mãi hợp lệ
+        "404":
+          description: Mã khuyến mãi không hợp lệ hoặc đã hết hạn
+        "500":
+          description: Lỗi server
+
+  /api/promotion/{id}:
+    put:
+      tags: [Promotion]
+      summary: Cập nhật mã khuyến mãi (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ten_km:
+                  type: string
+                ma_code:
+                  type: string
+                phan_tram_giam:
+                  type: integer
+                ngay_bat_dau:
+                  type: string
+                  format: date
+                ngay_ket_thuc:
+                  type: string
+                  format: date
+                hinh_anh:
+                  type: string
+      responses:
+        "200":
+          description: Cập nhật khuyến mãi thành công
+        "400":
+          description: Dữ liệu không hợp lệ
+        "401":
+          description: Không có quyền truy cập
+        "404":
+          description: Không tìm thấy khuyến mãi
+        "500":
+          description: Lỗi server
+
+    delete:
+      tags: [Promotion]
+      summary: Xóa mã khuyến mãi (admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        "200":
+          description: Xóa khuyến mãi thành công
+        "401":
+          description: Không có quyền truy cập
+        "404":
+          description: Không tìm thấy khuyến mãi
+        "500":
+          description: Lỗi server
+
+# Yêu thích
+  /api/favorite/{ma_user}:
+    get:
+      tags: [Favorite]
+      summary: Lấy danh sách yêu thích của user
+      parameters:
+      - name: ma_user
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: Mã user cần lấy danh sách yêu thích
+      responses:
+        "200":
+          description: Lấy danh sách yêu thích thành công
+        "400":
+          description: Hiện tại không có yêu thích nào
+        "404":
+          description: Không tìm thấy user hoặc user chưa đăng ký
+        "500":
+          description: Lỗi server
+          
+  /api/favorite/: 
+    post: 
+      tags: [Favorite] 
+      summary: Thêm giày vào danh sách yêu thích 
+      requestBody: 
+        required: true 
+        content: 
+          application/json: 
+            example: 
+              ma_user: 1 
+              ma_giay: 2 
+      responses: 
+        "201": 
+          description: Thêm yêu thích thành công 
+        "400": 
+          description: Đã tồn tại trong yêu thích 
+        "500": 
+          description: Lỗi server 
+
+  /api/favorite/{id}: 
+    delete:
+      tags: [Favorite] 
+      summary: Xóa giày khỏi danh sách yêu thích 
+      parameters: 
+        - name: id 
+          in: path 
+          required: true 
+          schema: 
+            type: integer 
+            description: ID của bản ghi yêu thích 
+      responses: 
+        "200": 
+          description: Xóa yêu thích thành công 
+        "500": 
+          description: Lỗi server 
+
+# Thông báo
+  /api/nofication/{ma_user}:
+    get:
+      tags: [Notification] 
+      summary: Lấy danh sách thông báo của user
+      parameters:
+        - name: ma_user
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Mã user cần lấy danh sách thông báo
+      responses:
+        "200": 
+          description: Lấy danh sách thông báo thành công
+        "404": 
+          description: Không có thông báo nào
+        "400":
+          description: Thiếu mã user
+        "500":
+          description: Lỗi server
+        
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        status: { type: integer, example: 400 }
+        message: { type: string, example: Thông báo lỗi }
+    ErrorServer:
+      type: object
+      properties:
+        status: { type: integer, example: 500 }
+        message: { type: string, example: Thông báo lỗi server }
+
+tags:
+  - name: Users
+    description: API cho đăng nhập và đăng ký
+  - name: Products
+    description: API quản lý sản phẩm
+  - name: Brands
+    description: API quản lý thương hiệu
+  - name: Orders
+    description: API quản lý đơn hàng
+  - name: Promotion
+    description: API khuyến mãi
+  - name: Favorite
+    description: API yêu thích sản phẩm
+  - name: Notification
+    description: API thông báo theo mã user
